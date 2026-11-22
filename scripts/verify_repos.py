@@ -49,7 +49,7 @@ def _via_gh(path: str) -> dict | None:
     if not shutil.which("gh"):
         return None
     try:
-        out = subprocess.run(["gh", "api", "--hostname", "github.com", path], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["gh", "api", "--hostname", "github.com", path], capture_output=True, text=True, timeout=30, shell=False)
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:

@@ -172,7 +172,7 @@ If **any** selected source requires login and has no valid saved session at `~/.
    your agent's Blindspot Harvester browser tools (`browser_open(headless=False)` → `browser_fetch(login_url)`
    → wait for the user to finish login / 2FA → `browser_save_state` to `~/.blindspot/sessions/<source>.json`)
    or via `python3 scripts/blindspot_harvester.py --login <source>`.
-3. Never ask for passwords in chat and never attempt to bypass CAPTCHAs or bot checks; let the user sign in
+3. Do not request passwords in chat and do not attempt to bypass CAPTCHAs or bot checks; let the user sign in
    directly in the visible browser window. Once saved (`chmod 600`, outside git), future harvests reuse the
    session automatically.
 

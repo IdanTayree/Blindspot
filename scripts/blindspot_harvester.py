@@ -488,7 +488,7 @@ def digest_readme_markdown(raw_md: str, repo_slug: str = "") -> Dict[str, object
                 in_frontmatter = False
             continue
 
-        if stripped.startswith("```"):
+        if stripped.startswith("\x60" * 3):
             in_code_block = not in_code_block
             continue
 

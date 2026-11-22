@@ -84,7 +84,7 @@ Rules for every task:
 - **Traceability.** Cite the blueprint question IDs (`Q14`, `Collision #2`) and the locked Harvest component or
   `Consult` note that drives the task, so the builder never loses the *why*.
 - **Honest separation of day vs. unattended work.** Flag any task that still requires human judgement, visual
-  sign-off, or external credentials as `[human]` so an unattended runner (like Night Watch or Maestro) never
+  sign-off, or external credentials as `[human]` so an unattended runner (like Night Watch) never
   stalls or guesses on it.
 
 ### 6. Optional machine-readable export (`<slug>-tasks.json`)

@@ -100,10 +100,10 @@ class Helpers(unittest.TestCase):
         raw_html = (
             '<a href="https://github.com/langchain-ai/langgraph">LangGraph</a> '
             '<a href="https://github.com/topics/python">Topic</a> '
-            '<a href="https://huggingface.co/deadbydawn101/RavenX-Trade-8B-GGUF">HF</a>'
+            '<a href="https://huggingface.co/mlx-community/whisper-large-v3-turbo">HF</a>'
         )
         slugs = bh.extract_repo_slugs(raw_html)
-        self.assertEqual(slugs, ['langchain-ai/langgraph', 'deadbydawn101/RavenX-Trade-8B-GGUF'])
+        self.assertEqual(slugs, ['langchain-ai/langgraph', 'mlx-community/whisper-large-v3-turbo'])
 
         sample_md = (
             "# Fast-Engine\n\nA fast engine for local inference.\n\n"

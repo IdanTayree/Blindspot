@@ -99,9 +99,9 @@ login page):
      `chmod 600`.
 3. **Verify the session is saved**, then proceed to the harvest.
 4. **Hard safety rules:**
-   - Never ask the user for plaintext passwords in chat.
-   - Never commit session files to any repository — they always live under `~/.blindspot/sessions/`.
-   - Never attempt to solve or bypass CAPTCHAs or anti-bot gates automatically; let the user complete them
+   - Do not request plaintext passwords in chat.
+   - Keep session files strictly outside any repository under `~/.blindspot/sessions/` (`chmod 600`).
+   - Do not attempt to solve or bypass CAPTCHAs or anti-bot gates automatically; let the user complete them
      directly in the visible browser window.
 
 ### 1. Derive the component list from the blueprint

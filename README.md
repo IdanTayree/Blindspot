@@ -56,6 +56,24 @@ and **verifies** live GitHub metadata before recommending anything.
 picks, Blindspot turns your settled decisions and verified stack into dependency-ordered phases and atomic,
 gateable tasks.
 
+```
+One sentence (or existing repo)
+  │
+  ├─ Checkpoint 1 ──► Choose interview depth (1 Beginner · 2 Moderate · 3 Pro)
+  ▼
+Phase 1: Interview ──► Q10/Q20/Q30 progress tables & spawn rate ──► <slug>-blueprint.md
+  │
+  ├─ Checkpoint 2 ──► Choose hunt scope (Components vs. Anything that saves work)
+  ├─ Checkpoint 3 ──► Pick harvest sources (GitHub, HF, arXiv, HN, Reddit, Web, X…)
+  ├─ Checkpoint 4 ──► Pre-harvest browser login for any auth-gated source (saved locally)
+  ▼
+Phase 2: Harvest ───► Blindspot Harvester + verify_repos.py ──────► <slug>-harvest.html
+  │
+  ├─ Checkpoint 5 ──► Review dashboard, lock/swap picks & opt into Phase 3
+  ▼
+Phase 3: Build Plan ─► Spikes for open questions + phased tasks ──► <slug>-plan.md (+ tasks.json)
+```
+
 ![The generated component dashboard: ranked candidates per component, each with verified stars, freshness, licence, and the reason it sits at that position](assets/dashboard-example.png)
 
 ## The method
@@ -162,21 +180,36 @@ number.
 The harvest builds its shopping list from the blueprint — and a blueprint has a blind spot of its own. It
 describes what a system has to do to **function**. It never mentions what stops it looking homemade.
 
-So phase 2 opens by confirming **scope** and **sources**:
+So Phase 2 opens with **two quick checkpoints** before a single search runs:
 
 1. **Hunt scope:**
    > **1 — The components.** Only the parts the blueprint says have to be built. Focused; every result maps to
    > something already decided.
    >
-   > **2 — Anything that saves work (default).** Those parts *and* the layer no blueprint ever lists.
-2. **Sources for Blindspot Harvester:** pre-recommended from your blueprint so you can pick any combination of
-   **GitHub**, **HuggingFace**, **arXiv**, **Hacker News**, **Reddit**, **Web / Google**, and **X (Twitter)**
-   (plus custom sites). If any chosen source requires login (like X), Blindspot checks your local saved
-   session **before** scraping starts and opens the **Blindspot Harvester browser** so you can sign in once
-   and save the session locally for future harvests.
+   > **2 — Anything that saves work *(default)*.** Those parts *and* the polish layer no blueprint ever lists.
 
-It defaults to **2** when you have no preference. Those extra cards cost one more search each and are the ones
-people adopt fastest — adoption is a single import rather than an architecture decision.
+2. **Sources for Blindspot Harvester:** pre-recommended from your blueprint so you can pick any combination
+   (or add custom sites):
+
+| Source | Key | What it brings to the harvest | Login needed? |
+|:--|:--|:--|:--|
+| **GitHub** | `github` | Open-source repositories & live `README.md` deep-reads | No |
+| **HuggingFace** | `huggingface` | Open-weight models, quantizations & model cards | No |
+| **arXiv** | `arxiv` | Recent papers, benchmarks, algorithms & linked code | No |
+| **Hacker News** | `hn` | Production stories & *"why we migrated off X"* threads | No |
+| **Reddit** | `reddit` | Practitioner gotchas, hardware reports & real comparisons | Optional *(public first; browser login if rate-limited)* |
+| **Web / Google** | `web` | Engineering blogs, benchmarks & documentation write-ups | Optional *(browser for JS-heavy pages)* |
+| **X (Twitter)** | `x` | Real-time releases, author threads & live field feedback | **Yes — pre-harvest browser login** |
+
+**Pre-harvest login checkpoint:** If you select any source that requires sign-in (such as `x` or a private
+docs site), Blindspot runs `--auth-check` **before** scraping starts. If no valid local session exists yet, it
+tells you plainly, opens a visible **Blindspot Harvester browser** window so you can sign in directly
+(including any 2FA or verification challenge), and saves the reusable session locally at
+`~/.blindspot/sessions/<source>.json` (`chmod 600`, strictly outside any git repo). Blindspot does not
+request passwords in chat and never attempts to bypass anti-bot checks.
+
+Hunt scope defaults to **2** when you have no preference. Those extra polish cards cost one more search each
+and are the ones people adopt fastest — adoption is a single import rather than an architecture decision.
 
 The recurring ones, named by the **job** rather than by a library, for the same reason everything else here
 is: calling it "xterm" narrows the search to xterm's competitors before it starts.
@@ -241,17 +274,20 @@ The separation of powers is deliberate: **you write the architectural judgement,
 discovers multi-source candidates/signals and extracts technical fit from the docs, and `verify_repos.py`
 writes the GitHub API facts.**
 
-### Three verdicts, not two
+### Three verdicts — plus Field Signals
 
-The obvious way to handle an AGPL project, an archived one, or a model with a commercial licence is to
-exclude it. That throws away most of the value, because **failing as a dependency is not the same as being
-useless.**
+The obvious way to handle an AGPL project, an archived one, a model with a commercial licence, or an arXiv
+paper is to exclude it. That throws away most of the value, because **failing as a dependency is not the same
+as being useless.**
 
-| Verdict | Meaning |
+Every component card in `<slug>-harvest.html` separates findings into four clear lanes:
+
+| Lane | Meaning |
 |:--|:--|
-| **Adopt** | Licence, platform and maintenance all allow it. It goes in the ranked list. |
-| **Consult** | Cannot be adopted, but worth reading for something specific — named explicitly. |
-| **Reject** | Nothing to take. Wrong problem, or genuinely unsafe. |
+| **Adopt (`1st`, `2nd`, `3rd`)** | Verified repo whose licence, platform, hardware and maintenance all fit. Goes in the ranked list. |
+| **Consult** | Cannot be adopted (AGPL, archived, commercial, or an **arXiv paper**), but worth reading for something specific — named explicitly. |
+| **Field signals** | Practitioner threads, benchmarks, and production warnings harvested from Reddit, X, Hacker News, or the web — attached directly to the component card. |
+| **Reject (`Excluded`)** | Nothing to take. Wrong problem, or genuinely unsafe — kept as the smallest category with a one-line reason so dead ends are never re-researched. |
 
 **Reject is the small category.** An AGPL product cannot be embedded, and its architecture and issue tracker
 are free to read. An archived project cannot be relied on, and it already solved the problem once. A
@@ -288,26 +324,38 @@ reasons, so the same dead end is not investigated twice.
 
 ## Phase 3 — from harvest dashboard to phased build plan
 
-Once you have opened `<slug>-harvest.html` and seen the real libraries, licences, and field signals, Blindspot
-offers an **opt-in Phase 3**:
+Once you have opened `<slug>-harvest.html` and seen the real libraries, licences, hardware caveats, and field
+signals, Blindspot offers an **opt-in Phase 3**:
 
 1. **Lock your stack:** confirm the `#1` picks (or swap any for `#2`/`#3` and drop unneeded polish cards) and
-   record the locked stack and harvested install commands into `<slug>-blueprint.md`.
+   record the locked stack and harvested install commands directly into `<slug>-blueprint.md`.
 2. **Route open questions honestly:** settle remaining quick questions or turn genuine unknowns into explicit
    **Phase 0 Spike Tasks** — never silently guessed inside implementation tasks.
 3. **Split into runnable phases & atomic tasks (`<slug>-plan.md` + optional `<slug>-tasks.json`):**
-   - **Phase 0 — Foundation & Spikes**
-   - **Phase 1 — Walking Skeleton** (smallest end-to-end vertical slice)
-   - **Phase 2..N — Core Feature Phases** (traced back to blueprint `Q#` decisions)
-   - **Final Phase — Polish & Hardening** (Mode 2 polish cards + collision/failure-mode tests)
+   - **Phase 0 — Foundation & Spikes** *(bootstrap, locked dependency install, hardware/licence checks & open-question spikes)*
+   - **Phase 1 — Walking Skeleton** *(smallest end-to-end vertical slice proving the core workflow)*
+   - **Phase 2..N — Core Feature Phases** *(dependency-ordered milestones traced back to blueprint `Q#` decisions)*
+   - **Final Phase — Polish & Hardening** *(Mode 2 polish cards + tests for Phase 1 collision resolutions)*
 
-Every task carries an ID, chosen components, concrete deliverables, a verifiable **Done Gate**, and a
-`[human]` flag wherever visual sign-off or human judgement is required.
+Every task is atomic, traceable, and verifiable — never a vague TODO item:
+
+```markdown
+### P1-T1 — Wire end-to-end local transcription loop
+- **Traces to:** Blueprint Q4, Q11 (Collision #2: offline-first vs. low latency) · Harvest #1 pick
+- **Components:** `owner/speech-engine` (MIT — `pip install speech-engine`)
+- **Deliverables:** Audio capture pipeline, local inference adapter, persisted transcript output
+- **Done gate:** Offline smoke clip transcribes in < 2s with exit code `0` on target OS
+- **Depends on:** P0-T1, P0-T2
+```
+
+Tasks requiring visual sign-off, external credentials, or human judgement are explicitly marked **`[human]`**
+so an autonomous runner never stalls or guesses on them.
 
 ## Pairs with Night Watch
 
-A blueprint answers *what are we building*. It does not answer *how does it get built* — and the
-honest version of that question, for anyone working alone, is **how does it get built while I sleep.**
+Phase 1 answers *what are we building*. Phase 2 verifies *what real parts we will build it with*. Phase 3
+splits the work into *runnable phases with Done Gates*. For anyone working alone, the next question is **how
+does it get built while I sleep.**
 
 **[Night Watch](https://github.com/IdanTayree/night-watch)** is the other half: it splits a project
 into a day shift that needs you and a night shift that does not, then makes the unattended half
@@ -315,19 +363,19 @@ falsifiable rather than merely plausible.
 
 The seam between the two is exact, and it is the reason they fit:
 
-> **This skill produces two lists — decisions, and open questions. Open questions are precisely what
-> must never enter an unattended queue.**
+> **Blindspot separates settled decisions and gateable tasks from open questions and `[human]` work. Open
+> questions are precisely what must never enter an unattended queue.**
 
-So a blueprint is the right input to a night shift, and its unresolved section is, by construction,
-the next day's work. Three things carry straight across:
+Three things carry straight across from `<slug>-blueprint.md`, `<slug>-harvest.html`, and `<slug>-plan.md`:
 
-| from a blueprint | into a night shift |
+| from Blindspot | into a night shift |
 |:--|:--|
-| a decision that implies work | a phase, split until a gate can prove it |
-| a **verified** component, licence and all | a dependency already chosen — a night shift must never be picking one |
-| an open question, or an uncorrected assumption | day work, by definition |
+| a settled decision / Phase 3 task with a **Done Gate** | a queued task a gate can prove unattended |
+| a **verified** component, licence and install command included | a dependency already chosen — a night shift must never be picking one |
+| an open question, Phase 0 spike, or `[human]` task | day work, by definition |
 
-Use this skill while the shape of the thing is still in question. Use Night Watch once it is not.
+Use Blindspot while the shape of the thing is still in question — and to turn the answer into a verified,
+phased plan. Use Night Watch to run the unattended shifts.
 
 ## Install
 
@@ -376,8 +424,11 @@ python3 scripts/build_dashboard.py harvest.json verified.json out.html
 silently moved** — `microsoft/presidio`, `Byron/gitoxide`, `argmaxinc/WhisperKit`, `block/goose` and others
 all redirect now. A stale slug in someone's notes outlives the rename by years.
 
-`--strict` exits `1` when any lookup is unverified while still emitting the JSON results; invalid or empty
-input exits `2`.
+Exit codes:
+- `blindspot_harvester.py --auth-check` exits `0` when all selected sources are ready, or `3` when one or more
+  sources require browser login before harvesting.
+- `verify_repos.py --strict` exits `1` when any lookup is unverified while still emitting the JSON results;
+  invalid or empty input exits `2`.
 
 ## Layout
 

@@ -12,8 +12,8 @@ Usage:
 
 The page's look lives in `assets/dashboard_template.html`, not in this file, so a dashboard comes out
 consistent every run instead of being reinvented — and so it can be reskinned by editing HTML rather than
-Python. Placeholders in it are $-style: $title $subtitle $target $components $ranked $excluded $checked
-$chips $sections.
+Python. Placeholders in it are $-style: $title $subtitle $target $components $ranked $consult $signals
+$excluded $checked $sources_note $chips $sections.
 
 Spec format (`harvest.json`):
 
@@ -21,6 +21,7 @@ Spec format (`harvest.json`):
       "title": "Project component harvest",
       "subtitle": "Ranked open-source candidates for each part.",
       "target_stack": "Rust · Tauri · Apple Silicon, local-first",
+      "sources_used": ["GitHub", "HuggingFace", "arXiv", "Hacker News", "Reddit", "X"],
       "components": [
         {
           "id": "queue",
@@ -32,9 +33,22 @@ Spec format (`harvest.json`):
              "promote": "the condition under which the user should switch to it",
              "fit":     "how it sits in the target stack"}
           ],
-          "consult": [{"repo": "owner/name",
-                       "why_not": "why it cannot be adopted",
-                       "take": "what specifically to extract, and from where"}],
+          "consult": [
+            {"repo": "owner/name",
+             "why_not": "why it cannot be adopted",
+             "take": "what specifically to extract, and from where"},
+            {"title": "arXiv 2601.01234 — Paper title",
+             "source": "arXiv",
+             "url": "https://arxiv.org/abs/2601.01234",
+             "why_not": "research paper, not a drop-in library",
+             "take": "Algorithm 2's retry back-off schedule"}
+          ],
+          "signals": [
+            {"source": "Reddit",
+             "title": "r/rust — Real-world SQLite queue gotchas",
+             "url": "https://www.reddit.com/r/rust/comments/example",
+             "takeaway": "WAL checkpoints stall under concurrent writes unless batched."}
+          ],
           "excluded": [{"name": "owner/name or a non-repo option", "why": "reason"}]
         }
       ]
@@ -44,8 +58,9 @@ Rank at least three deep. A component with one survivor is a component with no f
 of the list is that when the first choice hits a wall the second is already evaluated.
 
 `consult` is for candidates that cannot be adopted but are still worth reading — an AGPL product, an archived
-project, a commercially licensed model. Each needs a specific extraction target, because "worth a look" is a
-note nobody actions. `excluded` is then the genuinely small category: wrong problem, or nothing to take.
+project, a commercially licensed model, or a research paper. Each needs a specific extraction target, because
+"worth a look" is a note nobody actions. `signals` holds field intelligence from Reddit, X, Hacker News, arXiv,
+or web write-ups. `excluded` is then the genuinely small category: wrong problem, or nothing to take.
 
 A `repo` the verifier could not confirm still renders — labelled `unverified`, with no invented numbers. A
 repo that has been renamed shows the slug it moved from, because a stale slug in someone's notes is how a
@@ -60,11 +75,23 @@ import json
 import sys
 from pathlib import Path
 from string import Template
+from urllib.parse import urlparse
 from verify_repos import slug as repository_slug
 
 
 def esc(value) -> str:
     return html.escape(str(value), quote=True)
+
+
+def safe_http_url(url: str) -> str | None:
+    """Allow only http(s) URLs with a host; reject javascript:, data:, and malformed hrefs."""
+    raw = (url or "").strip()
+    if not raw:
+        return None
+    parsed = urlparse(raw)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return raw
+    return None
 
 
 def license_label(row):
@@ -132,22 +159,42 @@ def candidate_html(rank: int, entry: dict, repos: dict) -> str:
 def consult_html(entry: dict, repos: dict) -> str:
     """A candidate that cannot be adopted but is worth reading, with the extraction named.
 
-    Rendered as prominently as the ranked list rather than buried in a collapsed footnote — for a project
-    with an awkward licence or an abandoned maintainer, this is frequently where the useful part is.
+    Supports verified GitHub repos (`repo`) as well as non-repo references such as arXiv papers
+    (`title` + safe `url` + optional `source` badge).
     """
     slug = entry.get("repo", "")
-    row = repos.get((repository_slug(slug) or slug).lower())
+    row = repos.get((repository_slug(slug) or slug).lower()) if slug else None
     if row:
         head = (f'<a href="{esc(repo_link(row))}" target="_blank" rel="noopener">{esc(row["repo"])}</a>'
                 f'<span class="badge">{row["stars"]:,} ★</span>'
                 f'<span class="badge {"warn" if not row.get("license") else ""}">'
                 f'{esc(license_label(row))}</span>'
                 + ('<span class="badge bad">archived</span>' if row.get("archived") else ""))
-    else:
+    elif slug:
         head = esc(slug) + ' <span class="badge warn">unverified</span>'
+    else:
+        label = esc(entry.get("title") or entry.get("name") or "Untitled reference")
+        href = safe_http_url(entry.get("url", ""))
+        src = entry.get("source")
+        src_badge = f'<span class="badge">{esc(src)}</span>' if src else ""
+        head = (f'<a href="{esc(href)}" target="_blank" rel="noopener">{label}</a>{src_badge}'
+                if href else f'{label}{src_badge}')
+
     return (f'<li><div class="cname">{head}</div>'
             f'<p class="whynot"><b>Cannot adopt:</b> {esc(entry.get("why_not", ""))}</p>'
             f'<p class="take"><b>Take:</b> {esc(entry.get("take", ""))}</p></li>')
+
+
+def signal_html(entry: dict) -> str:
+    """Render one field-intelligence signal (Reddit, X, HN, arXiv, Web) with safe URL validation."""
+    source = esc(entry.get("source") or "Web")
+    title = esc(entry.get("title") or entry.get("url") or "Field note")
+    href = safe_http_url(entry.get("url", ""))
+    takeaway = esc(entry.get("takeaway") or entry.get("summary") or "")
+    head = (f'<span class="badge sig-src">{source}</span>'
+            + (f'<a href="{esc(href)}" target="_blank" rel="noopener">{title}</a>' if href else title))
+    note = f'<p class="sig-note">{takeaway}</p>' if takeaway else ""
+    return f'<li><div class="sname">{head}</div>{note}</li>'
 
 
 #: The page's look lives here rather than in this file, so it can be reskinned without touching Python — and
@@ -167,7 +214,7 @@ def build(spec: dict, verified: list, template_path: Path | None = None) -> str:
     dates = sorted({str(r.get("checked_at") or "date unknown") for r in repos.values()})
     checked = ", ".join(dates) if dates else "unverified"
 
-    sections, ranked_total, excluded_total, consult_total = [], 0, 0, 0
+    sections, ranked_total, excluded_total, consult_total, signals_total = [], 0, 0, 0, 0
     for comp in spec.get("components", []):
         ranked = comp.get("ranked", [])
         excluded = comp.get("excluded", [])
@@ -183,6 +230,15 @@ def build(spec: dict, verified: list, template_path: Path | None = None) -> str:
             rows = "\n".join(consult_html(c, repos) for c in consult)
             consult_block = (f'<details class="consult" open><summary>Cannot adopt, worth reading — '
                              f'{len(consult)}</summary><ul>{rows}</ul></details>')
+
+        signals = comp.get("signals", [])
+        signals_total += len(signals)
+        signals_block = ""
+        if signals:
+            rows = "\n".join(signal_html(s) for s in signals)
+            signals_block = (f'<details class="signals" open><summary>Field signals — '
+                             f'{len(signals)}</summary><ul>{rows}</ul></details>')
+
         block = ""
         if excluded:
             rows = "\n".join(
@@ -194,7 +250,7 @@ def build(spec: dict, verified: list, template_path: Path | None = None) -> str:
           <header><h2>{esc(comp.get('title',''))}</h2>
           <p class="job">{esc(comp.get('job',''))}</p>
           <span class="depth">{len(ranked)} ranked</span></header>
-          <ol class="cands">{items}</ol>{consult_block}{block}</section>""")
+          <ol class="cands">{items}</ol>{consult_block}{signals_block}{block}</section>""")
 
     chips = "\n".join(
         # `type` and `aria-pressed` on every generated chip, not just the hardcoded "All":
@@ -204,13 +260,21 @@ def build(spec: dict, verified: list, template_path: Path | None = None) -> str:
         f'data-filter="{esc(c.get("id",""))}">{esc(c.get("title",""))}</button>'
         for c in spec.get("components", []))
 
+    sources_used = spec.get("sources_used") or []
+    sources_note = (
+        f" Harvest sources: {esc(', '.join(str(s) for s in sources_used if str(s).strip()))}."
+        if isinstance(sources_used, list) and any(str(s).strip() for s in sources_used)
+        else ""
+    )
+
     return Template(load_template(template_path)).safe_substitute(
         title=esc(spec.get("title", "Component harvest")),
         subtitle=esc(spec.get("subtitle", "")),
         target=esc(spec.get("target_stack", "")),
         components=len(spec.get("components", [])),
         ranked=ranked_total, excluded=excluded_total, consult=consult_total,
-        checked=esc(checked), chips=chips, sections="\n".join(sections))
+        signals=signals_total,
+        checked=esc(checked), sources_note=sources_note, chips=chips, sections="\n".join(sections))
 
 
 def main(argv: list[str]) -> int:

@@ -119,6 +119,144 @@ class Helpers(unittest.TestCase):
         self.assertTrue(any('tok/s' in n for n in dossier['benchmark_and_perf_notes']))
         self.assertTrue(any('Linux-only' in n for n in dossier['platform_and_license_caveats']))
 
+    def test_auth_check_flags_missing_x_session_and_passes_when_saved(self):
+        with tempfile.TemporaryDirectory() as d:
+            sdir = Path(d)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = bh.main(['--auth-check', 'github', 'reddit', 'twitter', '--session-dir', str(sdir)])
+            self.assertEqual(code, 3)
+            report = json.loads(out.getvalue())
+            self.assertFalse(report['all_ready'])
+            self.assertEqual(report['login_needed'], ['x'])
+
+            # Save a valid Playwright-compatible storage_state file for x
+            (sdir / 'x.json').write_text(json.dumps({
+                'cookies': [{'name': 'auth_token', 'value': 'dummy', 'domain': '.x.com', 'path': '/'}],
+                'origins': [],
+            }))
+            out2 = io.StringIO()
+            with contextlib.redirect_stdout(out2):
+                code2 = bh.main(['--auth-check', 'github', 'x', '--session-dir', str(sdir)])
+            self.assertEqual(code2, 0)
+            report2 = json.loads(out2.getvalue())
+            self.assertTrue(report2['all_ready'])
+            self.assertEqual(report2['login_needed'], [])
+
+    def test_multi_source_discovery_aggregates_repos_and_signals(self):
+        arxiv_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<entry><id>http://arxiv.org/abs/2601.00001v1</id>'
+            '<title>Fast Local Voice</title><published>2026-01-10T00:00:00Z</published>'
+            '<author><name>Ada Lovelace</name></author>'
+            '<summary>Code at https://github.com/acme/fast-voice for Apple Silicon.</summary>'
+            '</entry></feed>'
+        )
+        hn_json = json.dumps({
+            'hits': [{'objectID': '42', 'title': 'Show HN: Local Queue',
+                      'url': 'https://github.com/acme/local-queue', 'points': 180,
+                      'num_comments': 44, 'created_at': '2026-10-01T12:00:00Z'}]
+        })
+        reddit_json = json.dumps({
+            'data': {'children': [{'data': {
+                'title': 'Switching to acme/fast-voice on M3',
+                'subreddit_name_prefixed': 'r/LocalLLaMA',
+                'url': 'https://github.com/acme/fast-voice',
+                'permalink': '/r/LocalLLaMA/comments/abc/switching/',
+                'score': 95, 'num_comments': 21,
+                'selftext': 'Works great, see https://github.com/acme/mlx-helper too.'
+            }}]}
+        })
+        ddg_html = (
+            '<a class="result__a" href="https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fbench">Bench</a>'
+            '<a class="result__snippet">Compared https://github.com/acme/bench-tool on macOS</a>'
+        )
+        gh_json = json.dumps({'items': [{'full_name': 'acme/gh-pick', 'stargazers_count': 500, 'language': 'Rust'}]})
+        hf_json = json.dumps([{'id': 'acme/voice-model-gguf', 'downloads': 9000, 'likes': 42}])
+
+        def mock_fetch(url):
+            if 'api.github.com' in url:
+                return gh_json, 'mock'
+            if 'huggingface.co/api' in url:
+                return hf_json, 'mock'
+            if 'export.arxiv.org' in url:
+                return arxiv_xml, 'mock'
+            if 'hn.algolia.com' in url:
+                return hn_json, 'mock'
+            if 'reddit.com' in url:
+                return reddit_json, 'mock'
+            if 'duckduckgo.com' in url:
+                return ddg_html, 'mock'
+            raise RuntimeError(f'unexpected url {url}')
+
+        with tempfile.TemporaryDirectory() as d:
+            sdir = Path(d)
+            res = bh.discover_candidates(
+                'local voice',
+                fetcher_fn=mock_fetch,
+                sources=['github', 'huggingface', 'arxiv', 'hn', 'reddit', 'google', 'x'],
+                session_dir=sdir,
+            )
+            self.assertEqual(res['auth_blocked_sources'], ['x'])
+            self.assertEqual(res['by_source']['x']['status'], 'auth_required')
+            for expected_slug in ('acme/gh-pick', 'acme/voice-model-gguf', 'acme/fast-voice',
+                                  'acme/local-queue', 'acme/mlx-helper', 'acme/bench-tool'):
+                self.assertIn(expected_slug, res['candidates'])
+
+            # Now test X with a saved session + mocked stealth browser
+            (sdir / 'x.json').write_text(json.dumps({'cookies': [{'name': 'auth_token', 'value': 'ok'}]}))
+            x_html = '<div data-testid="tweetText">Tried https://github.com/acme/x-gem on M4, 0 crashes.</div>'
+            x_res = bh.discover_x('local voice', session_dir=sdir, browser_fetcher_fn=lambda u, s: (x_html, 'mock_browser'))
+            self.assertEqual(x_res['status'], 'ok')
+            self.assertEqual(x_res['candidates'], ['acme/x-gem'])
+            self.assertEqual(len(x_res['items']), 1)
+
+    def test_dashboard_renders_signals_and_sanitizes_urls(self):
+        spec = {
+            'title': 'Multi-source harvest',
+            'sources_used': ['GitHub', 'arXiv', 'Reddit', 'X'],
+            'components': [{
+                'id': 'voice',
+                'title': 'Local Speech',
+                'job': 'Transcribe on macOS.',
+                'ranked': [{'repo': 'owner/old', 'why': 'Best latency'}],
+                'consult': [
+                    {'title': 'arXiv 2601.00001', 'source': 'arXiv',
+                     'url': 'https://arxiv.org/abs/2601.00001',
+                     'why_not': 'Paper only', 'take': 'Chunking boundary algorithm'},
+                    {'title': 'Bad link paper', 'url': 'javascript:alert(1)',
+                     'why_not': 'Unsafe link test', 'take': 'Should not emit href'},
+                ],
+                'signals': [
+                    {'source': 'Reddit', 'title': 'r/LocalLLaMA thread',
+                     'url': 'https://www.reddit.com/r/LocalLLaMA/comments/abc/',
+                     'takeaway': 'Watch out for 16GB RAM spike.'},
+                    {'source': 'X', 'title': 'Bad xss link',
+                     'url': 'javascript:alert(2)', 'takeaway': 'Must not link.'},
+                ],
+            }],
+        }
+        page = bd.build(spec, [self.row()])
+        dom = DOM(page)
+        hrefs = [a.get('href', '') for t, a in dom.elements if t == 'a']
+        self.assertIn('https://arxiv.org/abs/2601.00001', hrefs)
+        self.assertIn('https://www.reddit.com/r/LocalLLaMA/comments/abc/', hrefs)
+        self.assertFalse(any(h.startswith('javascript:') for h in hrefs))
+        words = ''.join(dom.words)
+        self.assertIn('Field signals', words)
+        self.assertIn('Harvest sources: GitHub, arXiv, Reddit, X.', words)
+
+    def test_public_files_keep_blindspot_harvester_branding(self):
+        root = Path(__file__).resolve().parents[1]
+        forbidden = 'scrap' + 'ling'
+        for rel in ('SKILL.md', 'README.md', 'CHANGELOG.md',
+                    'references/harvest.md', 'references/plan.md',
+                    'scripts/blindspot_harvester.py', 'scripts/build_dashboard.py',
+                    'assets/dashboard_template.html'):
+            text = (root / rel).read_text(encoding='utf-8').lower()
+            self.assertNotIn(forbidden, text, f'Unexpected brand leak in {rel}')
+
 
 if __name__ == '__main__':
     unittest.main()

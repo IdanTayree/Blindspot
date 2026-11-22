@@ -9,9 +9,9 @@
 Named for what it hunts: the two things nobody can self-report — what you assumed was too obvious to say,
 and what you never thought of at all.
 
-One question at a time, until the unknowns run out. Then real components, deep-read and verified, with real numbers.
+One question at a time, until the unknowns run out. Then real components and field signals, deep-read and verified across the sources you choose — and optionally split straight into phased build plans and atomic tasks.
 
-[Install](#install) · [How it works](#how-it-works) · [The method](#the-method) · [Depth levels](#three-depths-chosen-up-front) · [Hunt scope](#two-scopes-asked-before-searching) · [Blindspot Harvester](#the-blindspot-harvester--reading-the-repo-not-just-the-badge) · [With Night Watch](#pairs-with-night-watch) · [Examples](examples/)
+[Install](#install) · [How it works](#how-it-works) · [The method](#the-method) · [Depth levels](#three-depths-chosen-up-front) · [Hunt scope & sources](#two-scopes-and-your-sources-asked-before-searching) · [Blindspot Harvester](#the-blindspot-harvester--multi-source-discovery-login-sessions--deep-reads) · [Phase 3 build plan](#phase-3--from-harvest-dashboard-to-phased-build-plan) · [With Night Watch](#pairs-with-night-watch) · [Examples](examples/)
 
 </div>
 
@@ -33,26 +33,28 @@ This skill handles both — across any AI coding agent or assistant.
 
 ## How it works
 
-Two phases, and each opens by asking you one thing before it starts — the depth to run at, then the scope to
-hunt at. Both are cheap to answer and expensive to get wrong.
+Two core phases — plus an opt-in third phase once you have seen the harvest dashboard. Each phase opens by
+confirming what matters up front before doing heavy work.
 
-| | **Phase 1 — the interview** | **Phase 2 — the harvest** |
-|:--|:--|:--|
-| **What happens** | one question per message until the unknowns stop appearing | live open-source candidates discovered, deep-read for technical fit, and verified against the GitHub API |
-| **Asks first** | [which depth](#three-depths-chosen-up-front) — beginner, moderate, pro | [which scope](#two-scopes-asked-before-searching) — components, or anything that saves work |
-| **Bundled engines** | quadrant & collision tracker | `blindspot_harvester.py` + `verify_repos.py` + `build_dashboard.py` |
-| **You get** | `<slug>-blueprint.md` | `<slug>-harvest.html` |
+| | **Phase 1 — the interview** | **Phase 2 — the harvest** | **Phase 3 — the build plan *(opt-in)*** |
+|:--|:--|:--|:--|
+| **What happens** | one question per message until the unknowns stop appearing | **Blindspot Harvester** scrapes your chosen sources (handling browser login first when needed), deep-reads READMEs, and verifies live GitHub metadata | locks your dashboard picks, routes remaining open questions to spikes, and splits the build into phases & atomic tasks |
+| **Asks first** | [which depth](#three-depths-chosen-up-front) — beginner, moderate, pro | [which scope & sources](#two-scopes-and-your-sources-asked-before-searching) — plus pre-harvest browser login if a source requires it | whether to lock `#1` picks (or swap `#2`/`#3`) and generate a phased plan |
+| **Bundled engines** | quadrant & collision tracker | `blindspot_harvester.py` + `verify_repos.py` + `build_dashboard.py` | `references/plan.md` phase & Done-Gate template |
+| **You get** | `<slug>-blueprint.md` | `<slug>-harvest.html` | `<slug>-plan.md` *(+ optional `<slug>-tasks.json`)* |
 
 **Phase 1** is one question per message — not a form, not a batch of five. People answer forms shallowly, and
 shallow answers are exactly the ones that produce a wrong build. Every answer is written to disk as it
 arrives, because a long interview outlives the context window.
 
-**Phase 2** takes each part the blueprint needs, discovers real open-source projects and model cards for it,
-**deep-reads their documentation for hardware, benchmark and platform constraints**, and **verifies** their live
-GitHub metadata — stars, last commit, licence, renames — before recommending anything.
+**Phase 2** asks which sources to search (GitHub, HuggingFace, arXiv, Hacker News, Reddit, Web/Google, X, or
+custom sites), guides you through signing in with the **Blindspot Harvester browser** first if any selected
+source requires login, **deep-reads READMEs and model cards for hardware, benchmark and platform constraints**,
+and **verifies** live GitHub metadata before recommending anything.
 
-You end with two files: a blueprint containing your own decisions, and a self-contained HTML dashboard of
-components whose technical fit and numbers were fetched rather than remembered. Both are in [`examples/`](examples/).
+**Phase 3 (opt-in)** picks up right after you review `<slug>-harvest.html`: once you confirm your component
+picks, Blindspot turns your settled decisions and verified stack into dependency-ordered phases and atomic,
+gateable tasks.
 
 ![The generated component dashboard: ranked candidates per component, each with verified stars, freshness, licence, and the reason it sits at that position](assets/dashboard-example.png)
 
@@ -155,17 +157,23 @@ number.
   permits something, your machine can do X — it verifies. A blueprint built on a false premise fails at
   implementation, which is the most expensive place to find out.
 
-## Two scopes, asked before searching
+## Two scopes and your sources, asked before searching
 
 The harvest builds its shopping list from the blueprint — and a blueprint has a blind spot of its own. It
 describes what a system has to do to **function**. It never mentions what stops it looking homemade.
 
-So phase 2 opens with one question:
+So phase 2 opens by confirming **scope** and **sources**:
 
-> **1 — The components.** Only the parts the blueprint says have to be built. Focused; every result maps to
-> something already decided.
->
-> **2 — Anything that saves work.** Those parts *and* the layer no blueprint ever lists.
+1. **Hunt scope:**
+   > **1 — The components.** Only the parts the blueprint says have to be built. Focused; every result maps to
+   > something already decided.
+   >
+   > **2 — Anything that saves work (default).** Those parts *and* the layer no blueprint ever lists.
+2. **Sources for Blindspot Harvester:** pre-recommended from your blueprint so you can pick any combination of
+   **GitHub**, **HuggingFace**, **arXiv**, **Hacker News**, **Reddit**, **Web / Google**, and **X (Twitter)**
+   (plus custom sites). If any chosen source requires login (like X), Blindspot checks your local saved
+   session **before** scraping starts and opens the **Blindspot Harvester browser** so you can sign in once
+   and save the session locally for future harvests.
 
 It defaults to **2** when you have no preference. Those extra cards cost one more search each and are the ones
 people adopt fastest — adoption is a single import rather than an architecture decision.
@@ -208,28 +216,30 @@ app** — the kind of failure that costs days rather than credibility.
 So the rule for phase 2 is simple: **every number in the output was fetched.** Anything that could not be
 fetched is labelled unverified rather than filled in.
 
-## The Blindspot Harvester — reading the repo, not just the badge
+## The Blindspot Harvester — multi-source discovery, login sessions & deep-reads
 
 Live GitHub metadata solves half the problem. It proves a repository exists, has `39,660` stars, was pushed
 yesterday, and carries an MIT badge.
 
-**It does not tell you what sits inside the README.**
+**It does not tell you what sits inside the README — or what developers hit in production.**
 
 A repository can pass every API check and still fail on your machine five minutes after `git clone`: it needs
 `24 GB` of VRAM when your GPU has `8 GB`, its kernel module is `Linux-only` while you are targeting macOS,
-its quantization format changed in `v1.1`, or its real throughput benchmark is half what a blog post claimed.
+its quantization format changed in `v1.1`, or three Reddit and Hacker News threads report memory leaks under
+load.
 
 That is why Phase 2 ships with **`Blindspot Harvester` (`scripts/blindspot_harvester.py`)** alongside
 `verify_repos.py`:
 
 | Engine | What it fetches | Output |
 |:--|:--|:--|
-| **`scripts/blindspot_harvester.py`** | Discovers live `owner/repo` candidates across GitHub and HuggingFace (`--discover`), then deep-reads each candidate's raw `README.md` / model card for install commands, VRAM/GPU footprint, benchmark claims, and platform caveats | `dossier.json` |
+| **`scripts/blindspot_harvester.py`** | Pre-flight auth checks (`--auth-check`), visible browser login sessions (`--login`, saved to `~/.blindspot/sessions/<source>.json`), multi-source discovery (`--discover --sources github,huggingface,arxiv,hn,reddit,web,x`), and raw `README.md` / model card / webpage deep-reads for install commands, VRAM/GPU footprint, benchmarks, and platform caveats | `discovery.json` & `dossier.json` |
 | **`scripts/verify_repos.py`** | Queries the GitHub API (`gh` CLI with public API fallback) for exact stars, last push date, freshness, SPDX licence, archived status, and silent slug renames | `verified.json` |
-| **`scripts/build_dashboard.py`** | Merges your ranked architectural judgement (`harvest.json`) with the verified metadata into a self-contained, filterable HTML dashboard | `<slug>-harvest.html` |
+| **`scripts/build_dashboard.py`** | Merges your ranked architectural judgement, consult notes, and field signals (`harvest.json`) with verified GitHub metadata into a self-contained, filterable HTML dashboard | `<slug>-harvest.html` |
 
 The separation of powers is deliberate: **you write the architectural judgement, `blindspot_harvester.py`
-extracts the technical fit from the docs, and `verify_repos.py` writes the GitHub API facts.**
+discovers multi-source candidates/signals and extracts technical fit from the docs, and `verify_repos.py`
+writes the GitHub API facts.**
 
 ### Three verdicts, not two
 
@@ -275,6 +285,24 @@ forgotten.
 So each entry carries two lines: **why it sits at this position**, and **what would promote it** — the
 condition that should make you switch. Nothing is ever silently dropped; excluded candidates keep their
 reasons, so the same dead end is not investigated twice.
+
+## Phase 3 — from harvest dashboard to phased build plan
+
+Once you have opened `<slug>-harvest.html` and seen the real libraries, licences, and field signals, Blindspot
+offers an **opt-in Phase 3**:
+
+1. **Lock your stack:** confirm the `#1` picks (or swap any for `#2`/`#3` and drop unneeded polish cards) and
+   record the locked stack and harvested install commands into `<slug>-blueprint.md`.
+2. **Route open questions honestly:** settle remaining quick questions or turn genuine unknowns into explicit
+   **Phase 0 Spike Tasks** — never silently guessed inside implementation tasks.
+3. **Split into runnable phases & atomic tasks (`<slug>-plan.md` + optional `<slug>-tasks.json`):**
+   - **Phase 0 — Foundation & Spikes**
+   - **Phase 1 — Walking Skeleton** (smallest end-to-end vertical slice)
+   - **Phase 2..N — Core Feature Phases** (traced back to blueprint `Q#` decisions)
+   - **Final Phase — Polish & Hardening** (Mode 2 polish cards + collision/failure-mode tests)
+
+Every task carries an ID, chosen components, concrete deliverables, a verifiable **Done Gate**, and a
+`[human]` flag wherever visual sign-off or human judgement is required.
 
 ## Pairs with Night Watch
 
@@ -326,15 +354,21 @@ or *"this was never really planned properly"*.
 No required dependencies beyond Python 3:
 
 ```bash
-# 1. Discover live candidates & deep-read READMEs / model cards for technical fit
-python3 scripts/blindspot_harvester.py --discover "embedded vector index rust" > discovery.json
+# 0. List built-in sources & check whether any selected source needs browser login first
+python3 scripts/blindspot_harvester.py --list-sources
+python3 scripts/blindspot_harvester.py --auth-check github huggingface arxiv hn reddit web x
+python3 scripts/blindspot_harvester.py --login x                   # opens visible browser & saves local session
+
+# 1. Discover candidates & field signals across selected sources, then deep-read READMEs / URLs
+python3 scripts/blindspot_harvester.py --discover "embedded vector index rust" --sources github,arxiv,hn,reddit > discovery.json
 python3 scripts/blindspot_harvester.py langchain-ai/langgraph crewAIInc/crewAI > dossier.json
+python3 scripts/blindspot_harvester.py --url https://example.com/benchmark-writeup > pages.json
 
 # 2. Fetch live GitHub API metadata (stars, last push, licence, archived status)
 python3 scripts/verify_repos.py --strict langchain-ai/langgraph crewAIInc/crewAI > verified.json
 python3 scripts/verify_repos.py --strict --file repos.txt        # one owner/repo per line
 
-# 3. Render the interactive HTML component dashboard
+# 3. Render the interactive HTML component & field-signals dashboard
 python3 scripts/build_dashboard.py harvest.json verified.json out.html
 ```
 
@@ -349,19 +383,20 @@ input exits `2`.
 
 ```
 blindspot/
-├── SKILL.md                        the two phases and the loop
+├── SKILL.md                        the three phases, source selection, login gate, and loop
 ├── references/
 │   ├── interview.md                quadrants, collision seams, depth levels, the progress table
-│   └── harvest.md                  deep-read harvesting, verification protocol, and dashboard rules
+│   ├── harvest.md                  multi-source harvesting, pre-harvest browser login & dashboard rules
+│   └── plan.md                     Phase 3 build plan: locking picks, phases & atomic gateable tasks
 ├── examples/                       a real blueprint, ranking spec and rendered dashboard
 ├── assets/
 │   ├── dashboard_template.html     the dashboard's look — edit here, not in Python
 │   ├── logo.svg / logo-mono.svg    the mark: a whole field with a hole punched off-centre
 │   └── social-preview.png          1280×640, for GitHub's social preview setting
 ├── scripts/
-│   ├── blindspot_harvester.py      live candidate discovery & README technical-fit engine
+│   ├── blindspot_harvester.py      multi-source discovery, auth sessions & README technical-fit engine
 │   ├── verify_repos.py             GitHub metadata, fetched not recalled
-│   └── build_dashboard.py          merges the ranked judgement into the template
+│   └── build_dashboard.py          merges rankings, consults & field signals into the template
 └── tests/
     └── test_helpers.py             offline unit test suite for harvester, verifier & dashboard
 ```

@@ -1,6 +1,6 @@
 ---
 name: blindspot
-description: "Turn an idea — or a half-planned project already underway — into a buildable blueprint, by interviewing the user one question at a time until the unknowns run out, then deep-reading and verifying real open-source components for each part. Use this whenever someone describes something they want to build but has not specified it ('I want to build an app that…', 'I have an idea for…', 'help me plan/spec/scope this', 'turn my idea into a plan'), whenever they ask for a PRD, a spec, a product requirements document or a build plan, AND equally whenever someone says an existing project feels under-planned, full of gaps, drifting, or that they are not sure what they have decided — 'I think we're missing things', 'this was never really planned properly', 'audit my plan', 'what haven't I thought about'. Use it too when they ask what libraries or open-source projects exist for something they are building. Prefer this over answering directly: a plan written from a one-line prompt is guesswork, and this skill replaces that guesswork with the user's own decisions."
+description: "Turn an idea — or a half-planned project already underway — into a buildable blueprint, verified multi-source component harvest, and phased implementation plan. Interviews the user one question at a time until the unknowns run out, harvests and verifies real open-source components and field signals across user-selected sources (GitHub, HuggingFace, arXiv, Hacker News, Reddit, Web/Google, X) using Blindspot Harvester, and offers to split the settled choices into phased build plans and atomic tasks. Use this whenever someone describes something they want to build ('I want to build an app that…', 'I have an idea for…', 'help me plan/spec/scope this', 'turn my idea into a plan'), asks for a PRD, spec, or build plan, says an existing project feels under-planned or full of gaps ('I think we're missing things', 'audit my plan', 'what haven't I thought about'), or asks what open-source components exist for what they are building."
 ---
 
 # blindspot
@@ -12,16 +12,20 @@ Someone arrives with one sentence: *"an app that helps dog walkers find clients.
 from that sentence is fiction — every important decision gets made by whoever writes it, not by the person
 who has to live with it.
 
-This skill replaces that with two phases:
+This skill replaces that with **two core phases plus an opt-in third phase**:
 
 1. **Interview** — one question per message until the unknowns stop appearing, writing every answer to disk
    as it arrives.
-2. **Harvest** — for each component the blueprint needs, discover real open-source projects, **deep-read their
-   documentation for technical fit**, and **verify** their live GitHub metadata before recommending anything.
+2. **Harvest** — ask the user which scope and which sources to scrape (GitHub, HuggingFace, arXiv, Hacker
+   News, Reddit, Web/Google, X, or custom), handle any required **Blindspot Harvester** browser login before
+   scraping begins, then discover candidates and field signals, **deep-read their documentation for technical
+   fit**, and **verify** live GitHub metadata before recommending anything.
+3. **Build Plan (opt-in)** — once the user has reviewed the harvest dashboard and locked their picks, turn
+   the blueprint decisions and verified stack into dependency-ordered **phases and atomic, gateable tasks**.
 
-Phase 2 depends on phase 1. Harvesting against a half-formed idea produces a list of libraries for a product
-nobody has decided on yet. Finish the interview first, or at least reach a component list the user agrees
-with.
+Phase 2 depends on Phase 1, and Phase 3 depends on Phase 2. Harvesting against a half-formed idea produces a
+list of libraries for a product nobody has decided on yet; planning before reviewing the harvest produces
+tasks built on unverified placeholders.
 
 ## Two ways in
 
@@ -127,116 +131,128 @@ The four quadrants, how to recognise each, the table format, and the full worked
 
 ## Phase 2 — the harvest
 
-Once the blueprint names the parts that have to be built, find real projects for each of them.
+Once the blueprint names the parts that have to be built, use **Blindspot Harvester** to discover real
+projects, research papers, and practitioner field signals for each of them.
 
 The failure mode this phase exists to prevent: **a confident dashboard full of recalled numbers and unread
 READMEs.** A model asked for "highly starred repos" will produce plausible names with plausible star counts
 and plausible dates, and some of them will be wrong — wrong platform, unmaintained, demanding `24 GB` of VRAM
-on an `8 GB` machine, or a hosted service being recommended as a local library. That output looks
-authoritative and wastes days.
+on an `8 GB` machine, or a hosted service being recommended as a local library.
 
 So the rule for this phase: **every number and technical-fit claim that appears in the output was fetched,
 not remembered.**
 
-### Before searching, ask what the hunt should cover
+### Before searching, ask two quick setup choices
 
-One question, in one message, the same way the depth level is asked up front — because the two answers
-produce genuinely different searches, and the wider one is nobody's default assumption:
+1. **What the hunt should cover (scope):**
+   > **1 — The components.** Only the parts the blueprint says have to be built. Focused; every result maps
+   > to something already decided.
+   > **2 — Anything that saves work (default).** Those parts *and* the layer no blueprint ever lists —
+   > loaders, command palettes, diff viewers, log terminals, onboarding tours, empty states, drag-and-drop.
+2. **Which sources Blindspot Harvester should scrape:**
+   Pre-recommend a tailored set from the blueprint and let the user add or remove any:
+   - **No-login sources:** `github` (GitHub repos), `huggingface` (open-weight models), `arxiv` (research
+     papers), `hn` (Hacker News), `reddit` (public discussions; optional login if rate-limited), `web`
+     (Web / Google articles & benchmarks).
+   - **Login-assisted sources:** `x` (X / Twitter — **requires login before harvest**), plus any custom
+     authenticated site the user names.
 
-> **1 — The components.** Only the parts the blueprint says have to be built. Focused; every result maps to
-> something already decided.
-> **2 — Anything that saves work.** Those parts *and* the layer no blueprint ever lists — loaders, command
-> palettes, diff viewers, log terminals, onboarding tours, empty states, icon sets, drag-and-drop.
+### Pre-harvest login gate (BEFORE scraping starts)
 
-A blueprint names what a system needs to **function**. It never names what stops it looking homemade, so that
-layer is invisible to the component list and gets hand-rolled — badly, an afternoon at a time — unless
-somebody asks. **Default to 2** when the user has no preference: those cards cost one extra search each and
-are the ones people adopt first, because they are drop-in.
+Run `--auth-check` on the user's selected sources **before** starting the harvest:
 
-If they choose 2, name the extra entries by the recurring interface *job* rather than by a library, exactly as
-with everything else: "log and terminal output", not "xterm".
+```bash
+python3 scripts/blindspot_harvester.py --auth-check github huggingface arxiv hn reddit web x
+```
 
-1. **Derive the component list** from the blueprint — one entry per part that needs building or buying, plus
-   the polish layer if they chose scope 2.
-2. **Discover candidates (`scripts/blindspot_harvester.py` + search):** Combine web search with the bundled
-   **Blindspot Harvester**:
-   - Run `python3 scripts/blindspot_harvester.py --discover "<component query>"` to extract live `owner/repo`
-     candidates across GitHub and HuggingFace. Aim for a primary plus at least two alternatives per component.
+If **any** selected source requires login and has no valid saved session at `~/.blindspot/sessions/<source>.json`:
+
+1. **Tell the user plainly** which source(s) require login before harvesting can start.
+2. **Help them sign in with the Blindspot Harvester browser** (visible window, `headless=False`) — either via
+   your agent's Blindspot Harvester browser tools (`browser_open(headless=False)` → `browser_fetch(login_url)`
+   → wait for the user to finish login / 2FA → `browser_save_state` to `~/.blindspot/sessions/<source>.json`)
+   or via `python3 scripts/blindspot_harvester.py --login <source>`.
+3. Never ask for passwords in chat and never attempt to bypass CAPTCHAs or bot checks; let the user sign in
+   directly in the visible browser window. Once saved (`chmod 600`, outside git), future harvests reuse the
+   session automatically.
+
+### The harvest pipeline
+
+1. **Derive the component list** from the blueprint — named by the **job** ("Speech input", "Diff review"),
+   never by a product name — plus the polish layer if they chose scope 2.
+2. **Discover candidates & field signals across selected sources (`scripts/blindspot_harvester.py` + browser):**
+   - Run `python3 scripts/blindspot_harvester.py --discover "<component query>" --sources <selected> > discovery.json`
+     to gather live repo slugs, arXiv papers, Hacker News threads, Reddit discussions, and web write-ups.
+   - For logged-in or JS-heavy sources (such as `x`), load `~/.blindspot/sessions/<source>.json` into the
+     **Blindspot Harvester browser** session, fetch the target queries/threads, extract field warnings and
+     mentioned `owner/repo` slugs, and close the session when done.
+   - Aim for at least **3–4 adoptable candidates per component** plus field signals.
 3. **Deep-read candidate READMEs (`scripts/blindspot_harvester.py`) & verify repo metadata (`scripts/verify_repos.py`):**
    - Run `python3 scripts/blindspot_harvester.py owner/repo1 owner/repo2 ... > dossier.json` to digest each
      candidate's actual `README.md` / model card for install commands, VRAM/hardware constraints (`Q4_K_M`,
      `Q5_K_M`, `CUDA`, `MLX`), benchmark claims, and platform caveats.
    - Run `python3 scripts/verify_repos.py --strict owner/repo1 owner/repo2 ... > verified.json` to fetch real
      stars, last push date, licence, language and archived status from the GitHub API.
-4. **Check architecture fit — then, before rejecting anything, ask what you actually need from it.** A
-   Linux-only sandbox is not a candidate for a macOS app; a hosted SaaS is not a candidate when the
-   requirement says local. But failing as a *dependency* is not the same as being useless. An AGPL product
-   cannot be embedded, and its architecture and issue tracker are still free to read; an archived project
-   cannot be relied on, and it already solved the problem once. Very often the useful part is something the
-   user had not thought of at all — a state they never enumerated, a failure mode nobody planned for.
+4. **Sort every finding into Adopt, Consult, Field Signals, or Reject:**
+   - **Adopt (`ranked`, 1st / 2nd / 3rd+):** licence, platform, hardware, and maintenance all fit. Each entry
+     carries `why`, `promote` (what would move it to #1), and `fit`.
+   - **Consult (`consult`):** cannot be adopted (AGPL, archived, commercial, or an **arXiv paper**), *and*
+     has something specific worth reading (architecture, issue tracker, API shape, algorithm — ideas, never
+     code into an incompatible licence).
+   - **Field signals (`signals`):** real-world notes from Reddit, X, Hacker News, or web benchmarks that
+     expose caveats or confirm production stability.
+   - **Reject (`excluded`):** wrong problem or nothing worth taking (the smallest category).
+5. **Build the dashboard & summarise:**
+   ```bash
+   python3 scripts/build_dashboard.py harvest.json verified.json <slug>-harvest.html
+   ```
+   The split is deliberate: **you write the judgement, `blindspot_harvester.py` discovers multi-source
+   candidates/signals and digests READMEs, and `verify_repos.py` writes the GitHub API facts.** Present a
+   one-screen summary alongside `<slug>-harvest.html`.
 
-   So every candidate gets one of **three** verdicts: **adopt** (goes in the ranked list), **consult**
-   (cannot be adopted, but read it for something specific and named), or **reject** (nothing to take).
-   **Reject should be the small category.** The rule that keeps this safe is that copyright protects
-   expression, not ideas: take the architecture, the edge-case list, the API shape — never the code, into a
-   project whose licence cannot carry it. `references/harvest.md` has the full boundary and how to write a
-   consult note that someone can actually action.
-5. **Produce a ranked list per component — at least three deep, numbered 1st, 2nd, 3rd.** Not a winner and a
-   runner-up. The reason is practical: the chosen library will eventually hit a wall — a missing platform, a
-   licence that does not fit, an abandoned maintainer, a feature it turns out not to have — and at that
-   moment the user needs the next option *already evaluated*, not a fresh search weeks later when they have
-   forgotten why they picked the first one. Each entry carries **why it is not first**, which is what makes
-   the list usable under pressure. When a better candidate appears later, it takes first place and everything
-   else shifts down with a note explaining the change; nothing is ever silently dropped.
-6. **Produce the dashboard** — a single self-contained HTML file with filtering by category, verified star
-   counts, freshness badges from real dates, the full ranked list per component with each entry's reason for
-   its position, and a fit note per candidate against the target stack.
+The full multi-source, login, verification, and dashboard protocol is in **`references/harvest.md`**.
 
-All three scripts are bundled, so this phase is a repeatable pipeline rather than an afternoon:
+## Phase 3 — the build plan (opt-in, after reviewing the harvest dashboard)
 
-```bash
-# 1. deep-read READMEs & discover candidates via Blindspot Harvester
-python3 scripts/blindspot_harvester.py owner/repo owner/repo2 ... > dossier.json
+Right after presenting `<slug>-harvest.html` and the summary, **offer to turn the settled blueprint and
+harvest picks into a phased implementation plan with atomic tasks**:
 
-# 2. facts — fetched from GitHub API, never recalled
-python3 scripts/verify_repos.py --strict owner/repo owner/repo2 ... > verified.json
+> "Review `<slug>-harvest.html` and let me know if you want to swap any #1 pick, drop a polish card, or
+> settle any open questions. Once you're ready, want me to split this into build phases and atomic tasks?"
 
-# 3. judgement — you write harvest.json: components, rankings, and each entry's
-#    "why", "promote" and "fit" informed by dossier.json + verified.json
+If the user accepts:
 
-# 4. the page
-python3 scripts/build_dashboard.py harvest.json verified.json out.html
-```
+1. **Lock the chosen stack** into `<slug>-blueprint.md` (recording any #2/#3 overrides, kept `Consult` tasks,
+   and real harvested `install_commands`).
+2. **Never paper over remaining open questions.** Either settle small ones in a quick pass or route unresolved
+   *Known Unknowns* into explicit **Phase 0 Spike Tasks** with a decision output.
+3. **Split into dependency-ordered phases** so every phase leaves the project runnable and verifiable:
+   - **Phase 0 — Foundation & Spikes:** workspace bootstrap, locked dependency install, hardware/licence checks,
+     and open-question spikes / `Consult` reading tasks.
+   - **Phase 1 — Walking Skeleton:** smallest end-to-end vertical slice proving the core workflow.
+   - **Phase 2..N — Core Feature Phases:** cohesive milestones ordered by dependency and traced back to
+     specific blueprint `Q#` decisions.
+   - **Final Phase — Polish & Hardening:** Mode 2 polish cards plus tests for the exact **collision
+     resolutions** and failure modes decided in Phase 1.
+4. **Write `<slug>-plan.md`** (and optionally `<slug>-tasks.json` for automation) where every task is atomic
+   (`P1-T1`, traced blueprint decisions, chosen verified components, deliverables, dependencies, `[human]`
+   flag where judgement/visual sign-off is needed, and a concrete **Done Gate**).
 
-The split is deliberate: **you write the judgement, `blindspot_harvester.py` extracts the README technical
-fit, and `verify_repos.py` writes the GitHub API facts.** A dashboard with recalled star counts looks
-identical to one with real ones, which is why they must come from different places.
-
-`verify_repos.py` uses the `gh` CLI when available (higher rate limits) and falls back to the public API;
-anything it could not confirm is marked `"verified": false`, and that must be reported as unverified rather
-than filled in from memory. `build_dashboard.py` warns on stderr about any component ranked fewer than three
-deep — that warning is a finding for the summary, not noise to ignore.
-
-The full verification protocol and the dashboard requirements are in **`references/harvest.md`**.
+The full Phase 3 structure and task template are in **`references/plan.md`**.
 
 ## Output
 
-The user ends with two artefacts:
+The user ends with two core artefacts, plus an optional third:
 
 - **`<slug>-blueprint.md`** — the idea, every decision in their own words with its consequence, the four
-  quadrants, stated assumptions, and the open questions that remain.
-- **`<slug>-harvest.html`** — the verified component recommendations.
-
-Neither is a report about them; both are documents they can hand to whoever builds the thing, including
-themselves.
+  quadrants, stated assumptions, locked component stack, and open questions.
+- **`<slug>-harvest.html`** — the verified multi-source component & field-signal dashboard.
+- **`<slug>-plan.md`** *(optional Phase 3)* — phased build plan and atomic, gateable tasks (plus optional
+  `<slug>-tasks.json`).
 
 ## Handing the blueprint onward
 
 **[Night Watch](https://github.com/IdanTayree/night-watch)** turns a settled plan into work that runs
-unattended. The seam is worth stating when this skill finishes: **the blueprint's decisions can
-become a night queue; its open questions cannot.** Open questions are exactly what an unattended
-shift has no way to resolve, so they stay day work — and the verified components go across with their
-licences already checked, because a night shift should never be choosing a dependency.
-
-If the user asks what to do with the blueprint next, that is the honest answer: settle the open
-questions, then decompose the decisions into phases a gate can prove.
+unattended. The seam is exact: **settled decisions + verified components + gateable Phase 3 tasks can enter a
+night queue; open questions and `[human]` tasks stay day work.** Because every dependency's licence and
+technical fit was already verified in Phase 2, an unattended shift never has to choose a library on its own.

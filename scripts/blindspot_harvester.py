@@ -281,6 +281,14 @@ def interactive_browser_login(
             "saved": False,
             "error": f"No login URL configured for source {norm!r}; pass --login-url <url>.",
         }
+    try:
+        target_url = _require_http_url(str(target_url))
+    except ValueError as exc:
+        return {
+            "source": norm,
+            "saved": False,
+            "error": str(exc),
+        }
 
     spath = session_file_for(norm, session_dir=session_dir)
     spath.parent.mkdir(parents=True, exist_ok=True)
@@ -347,6 +355,13 @@ def interactive_browser_login(
     }
 
 
+def _require_http_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(f"Only http/https URLs are supported: {url!r}")
+    return url
+
+
 def fetch_url(
     url: str,
     timeout: int = 15,
@@ -357,6 +372,7 @@ def fetch_url(
     falling back to Python stdlib `urllib.request`.
     Returns `(content_text, transport_used)`.
     """
+    _require_http_url(url)
     req_headers = {
         "User-Agent": (
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -398,6 +414,7 @@ def fetch_url_browser(
     Fetch a JS-rendered or auth-gated URL via the Blindspot Harvester stealth browser,
     optionally loading a Playwright storage_state JSON session file.
     """
+    _require_http_url(url)
     mod = _load_engine_module("fetchers")
     stealth_cls = getattr(mod, "StealthyFetcher")
     kwargs: Dict[str, object] = {

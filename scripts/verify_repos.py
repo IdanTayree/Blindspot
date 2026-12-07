@@ -10,7 +10,7 @@ Usage:
     python3 verify_repos.py --strict owner/repo [owner/repo ...] > verified.json
     python3 verify_repos.py --file repos.txt          # one owner/repo per line, # comments allowed
 
-Auth: uses the `gh` CLI when it is installed and logged in, which raises the rate limit from 60 requests an
+Auth: uses the gh CLI when it is installed and logged in, which raises the rate limit from 60 requests an
 hour to 5000 and works with private repos the user can see. Falls back to the unauthenticated public API,
 which is fine for a few dozen lookups.
 
@@ -45,7 +45,7 @@ def slug(raw: str) -> str | None:
 
 
 def _via_gh(path: str) -> dict | None:
-    """The `gh` CLI, when present — it carries the user's auth and the higher rate limit."""
+    """Use the gh CLI when present — it carries the user's auth and the higher rate limit."""
     if not shutil.which("gh"):
         return None
     try:
@@ -71,7 +71,7 @@ def _via_http(path: str) -> tuple[dict | None, str]:
             return json.loads(response.read().decode("utf-8")), ""
     except urllib.error.HTTPError as e:
         if e.code == 403:
-            return None, "rate limited (install and log in to `gh` for a higher limit)"
+            return None, "rate limited (install and log in to gh for a higher limit)"
         if e.code == 404:
             return None, "not found — renamed, deleted, or private"
         return None, f"HTTP {e.code}"

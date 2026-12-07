@@ -257,6 +257,14 @@ class Helpers(unittest.TestCase):
             text = (root / rel).read_text(encoding='utf-8').lower()
             self.assertNotIn(forbidden, text, f'Unexpected brand leak in {rel}')
 
+    def test_fetch_url_rejects_non_http_schemes(self):
+        for bad in ('file:///tmp/example', 'javascript:alert(1)', 'ftp://example.com/file', 'relative/path'):
+            with self.subTest(url=bad):
+                with self.assertRaises(ValueError):
+                    bh.fetch_url(bad)
+                with self.assertRaises(ValueError):
+                    bh.fetch_url_browser(bad)
+
 
 if __name__ == '__main__':
     unittest.main()
